@@ -95,13 +95,13 @@ Observer.observe(object, path, (m) => {
 object.level1.level2 = 'level2-new-value';
 ```
 
-{% details Console %}
+<details><summary>Console</summary>
 
 | type | path | value | isUpdate |
 | ---- | ---- | ----- | -------- |
 | `set` | [ `level1`, `level2`, ] | `level2-new-value` | `true` |
 
-{% enddetails %}
+</details>
 
 And well, the initial tree structure can be whatever:
 
@@ -123,13 +123,13 @@ Now, any operation that changes what "the value" at the path resolves to - eithe
 object.level1 = { level2: {}, };
 ```
 
-{% details Console %}
+<details><summary>Console</summary>
 
 | type | path | value | isUpdate |
 | ---- | ---- | ----- | -------- |
 | `set` | [ `level1`, `level2`, `level3`, `level4`, ] | `undefined` | `false` |
 
-{% enddetails %}
+</details>
 
 Meanwhile, this next one completes the tree, and the listener reports a value at its observed path:
 
@@ -137,13 +137,13 @@ Meanwhile, this next one completes the tree, and the listener reports a value at
 object.level1.level2 = { level3: { level4: 'level4-value', }, };
 ```
 
-{% details Console %}
+<details><summary>Console</summary>
 
 | type | path | value | isUpdate |
 | ---- | ---- | ----- | -------- |
 | `set` | [ `level1`, `level2`, `level3`, `level4`, ] | `level4-value` | `false` |
 
-{% enddetails %}
+</details>
 
 If you were to find the exact point at which mutation happened in the path in an audit trail, use the event's `context` property to inspect the parent event:
 
