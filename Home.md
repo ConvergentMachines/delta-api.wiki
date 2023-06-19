@@ -86,9 +86,13 @@ const object = {
 ```
 
 ```js
-Observer.observe(object, path, (m) => {
+function inspectPath(m) {
   console.log(m.type, m.path, m.value, m.isUpdate);
-});
+}
+```
+
+```js
+Observer.observe(object, path, inspectPath);
 ```
 
 ```js
@@ -112,9 +116,7 @@ const object = {};
 
 ```js
 const path = Observer.path('level1', 'level2', 'level3', 'level4');
-Observer.observe(object, path, (m) => {
-  console.log(m.type, m.path, m.value, m.isUpdate);
-});
+Observer.observe(object, path, inspectPath);
 ```
 
 Now, any operation that changes what "the value" at the path resolves to - either by tree extension or tree truncation - will fire our listener:
@@ -163,6 +165,40 @@ And you can observe trees that are built *asynchronously*! Where a promise is en
 
 ```js
 object.level1.level2 = Promise.resolve({ level3: { level4: 'level4-new-value', }, });
+```
+
+### Array and Wildcard Segments
+
+Whereas ordinary path expression like `[ 'level1', 'level2', 'level3', 'level4', ]` are used to observe "a bare property" at a path, it is possible to observe multiple properties at the same path - this time, using *array* segments and *wildcard* segements.
+
+To observe multiple named properties at the same path, an *array* segment is used:
+
+```js
+const path = Observer.path('level1', 'level2', 'level3', [ 'level4_a', 'level4_b' ]);
+Observer.observe(object, path, mutations => {
+  // Argument #1 is a mutations "array" now
+  mutations.forEach(inspectPath);
+});
+```
+
+To observe all properties at a path, the [*`Infinity`*](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Infinity) global property is used:
+
+```js
+const path = Observer.path('level1', 'level2', 'level3', Infinity);
+Observer.observe(object, path, mutations => {
+  // Argument #1 is also a mutations "array" now
+  mutations.forEach(inspectPath);
+});
+```
+
+And *array* and *wildcard* segments can be employed at any point in the path:
+
+```js
+const path = Observer.path('level1', 'level2', Infinity, 'level4');
+Observer.observe(object, path, (m) => {
+  // Argument #1 is a mutation "object"
+  inspectPath(m);
+});
 ```
 
 ## Featuring Reflect APIs Extended
