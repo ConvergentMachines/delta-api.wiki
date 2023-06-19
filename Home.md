@@ -537,3 +537,9 @@ That said, solving for *async* scenarios isn't excluded in the design! Enter **b
 | . | . | . | . |
 | `accessorize()` [↗](https://github.com/webqit/observer#:~:text=enable%20reactivity%20on%20specific%20properties%20with%20literal%20object%20accessors%20-%20using%20the%20observer.accessorize()%20method)   | `×`  | `-` |
 | `proxy()` [↗](https://github.com/webqit/observer#:~:text=enable%20reactivity%20on%20arbitray%20properties%20with%20proxies%20-%20using%20the%20observer.proxy()%20method)   | `×`  | `-` |
+
+----------
+
+- THE END -
+
+----------
