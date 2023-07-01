@@ -8,11 +8,11 @@ A simple set of functions for intercepting and observing JavaScript objects and 
 
 ## An Overview
 
-As an improvement over its original form - [`Object.observe()`](https://web.dev/es7-observe/), the Observer API is being re-imagined!
+As an improvement over its original form - [`Object.observe()`](https://web.dev/es7-observe/), the object observability API is being re-imagined!
 
-Whereas the previous API lived on the global "Object" object, the new idea is to have it on the global "Reflect" object as if being one of the missing pieces in a puzzle! (This is the prefered, but definitely subject to whether everything considered here still falls within the scope of the Reflect API.) But that's just one of two possibilitis considered! The other is to have it on a new Reflect-like object called `Observer`, which is, this time, a fully-featured metaprogramming API - i.e. an object that extends the current scope of the Reflect API!
+Whereas the previous API lived off the global "Object" object, the new idea is to have it on the global "Reflect" object as if being one of the missing pieces in a puzzle! (This is subject to whether everything considered here still falls within the scope of the Reflect API.) But that's just one of two possibilitis considered! The other is to have it on a new Reflect-like object called `Observer`, which is, this time, a fully-featured metaprogramming API!
 
-While that unfolds, a prototype of the Observer API exists today as `Observer`, featuring a superset of each Reflect method in addition to other specialized APIs. Much of the code here is based on this `Observer` namespace, being easily substitutable with `Reflect` or whatever the final namespace becomes.
+While that unfolds, a prototype of the Observer API exists today as `Observer`, featuring a superset of each Reflect method in addition to other specialized APIs. Much of the code here is based on this `Observer` namespace.
 
 | Observer API    | Reflect API |
 | -------- | ------- |
@@ -24,29 +24,28 @@ While that unfolds, a prototype of the Observer API exists today as `Observer`, 
 | `set()`  | `set()`    |
 | `setPrototypeOf()`  | `setPrototypeOf()`    |
 
-> Being fully compatible with the Reflect API, the Observer API can be used today as a drop-in replacement for Reflect.
+Being fully compatible with the Reflect API, the Observer API can be used today as a drop-in replacement for Reflect.
 
 To begin, here's the `observe()` method:
 
-**-->** Observe all properties:
+└ Signatures
 
 ```js
+// Observe all properties
 Observer.observe(object, callback);
 ```
 
-**-->** Observe a list of properties:
-
 ```js
+// Observe a list of properties
 Observer.observe(object, [ propertyName, ... ], callback);
 ```
 
-**-->** Observe a BARE property:
-
 ```js
+// Observe a value
 Observer.observe(object, propertyName, inspect);
 ```
 
-└ Handle:
+└ Handler
 
 ```js
 function callback(mutations) {
@@ -60,7 +59,56 @@ function inspect(m) {
 }
 ```
 
-From here, additional features become necessary! We discuss some of these here and link to the rest.
+From here, additional features become necessary!
+
+## Featuring AbortSignals
+
+Instead of an `.unobserve()` method, an [`AbortController`](https://developer.mozilla.org/en-US/docs/Web/API/AbortController) is returned by default for unsubscribing an observer.
+
+```js
+const abortController = Observer.observe(object, callback);
+```
+
+└ You stop observing at any time by calling `abort()` on the returned *abortController*:
+
+```js
+// Remove listener
+abortController.abort();
+```
+
+└ And you can provide your own [Abort Signal](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) instance:
+
+```js
+// Providing an AbortSignal
+const abortController = new AbortController;
+Observer.observe(object, callback, { signal: abortController.signal } );
+```
+
+```js
+// Abort at any time
+abortController.abort();
+```
+
+└ This is especially useful for aborting multiple observers at a go! (Compare [abortable `fetch()`](https://developer.mozilla.org/en-US/docs/Web/API/fetch#signal), [abortable event listeners](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener#signal), and maybe [Mass Proxy Revocation](https://github.com/tc39/proposal-mass-proxy-revocation))
+
+In addition to returning an `AbortController`, the emitter also passes in an auto-generated `AbortSignal` to listeners as a lifecyle flag. This signal automatically *aborts* at the listener's "next turn", and that makes it possible to tie child observers to a parent listener's lifecycle!
+
+**-->** Leverage "AbortSignal-cascading" to tie child observers to parent observer's lifecycle:
+
+```js
+// Parent
+const abortController = Observer.observe(object, (mutations, flags) => {
+
+    // Child 1
+    Observer.observe(object, callback, { signal: flags.signal } ); // <<<---- AbortSignal-cascading
+
+    // Child 2
+    Observer.observe(object, callback, { signal: flags.signal } ); // <<<---- AbortSignal-cascading
+
+});
+```
+
+└ *"Child listeners" get automatically aborted at parent's "next turn", and at parent's own abortion!*
 
 ## Featuring Path Observability
 
@@ -201,7 +249,7 @@ Observer.observe(object, path, (m) => {
 });
 ```
 
-## Featuring Reflect APIs Extended
+## Featuring Reflect API Supersets
 
 In the original `Object.observe()` API, observability worked with literal operators:
 
@@ -226,6 +274,10 @@ For example, how do your observers know who made a particular mutation? That det
 That and more are the kind of questions that the programmatic equivalents we have of Reflect can answer!
 
 The Observer API is thus further designed to feature the same Reflect APIs as part of the idea, this time, with a few additional parameters for advanced usecases!
+
+### An "Options" Parameter On Each Method
+
+Each method now supports an `options` parameter for passing in additional details!
 
 **-->** Pass some custom detail - an arbitrary value - to observers via an `options.detail` property:
 
@@ -261,12 +313,26 @@ Observer.intercept(object, {
 });
 ```
 
-└ Stay subscribed to that - by involving the `.observe()` method under the hood - in one go:
+### A "Callback" Parameter On the `.get()` Method
+
+The `.get()` method now supports a "callback" parameter to support "read" operations on *asynchronous* data structures without needing a different API!
+
+**-->** Get a value from a property using a callback:
 
 ```js
 Observer.get(object, 'property', value => {
   console.log(value);
-}, { live: true, detail: 'Certain detail' }); // <----- THIS FLAG: live
+});
+```
+
+└ Stay subscribed to updates on that property using the `options.live` parameter - wherein the `.observe()` method is automatically employed under the hood:
+
+```js
+Observer.get(object, 'property', value => {
+
+  console.log(value);
+
+}, { live: true }); // <----- THIS FLAG: live
 ```
 
 **-->** Get a value from a path:
@@ -276,6 +342,10 @@ const value = Observer.get(object, Observer.path('level1', 'level2'));
 ```
 
 └ Optionally stay subscribed!
+
+### Others
+
++ *The section "[Timing and Batching](#timing-and-batching)" below covers some more!*
 
 ------------
 
